@@ -42,7 +42,7 @@ select{appearance:auto}
 </style>
 </head>
 <body>
-<header><h1>Informe de Turno</h1><small>Bomhoso · Planta Horcones · v28-dic 09:10</small></header>
+<header><h1>Informe de Turno</h1><small>Bomhoso · Planta Horcones · v29-dic 09:20</small></header>
 <main>
 
 <section>
@@ -98,12 +98,12 @@ select{appearance:auto}
 
 <section>
   <h2>Velocidad GPS (límite 20 km/h)</h2>
-  <label>Gráfico del turno (PNG o foto)</label>
-  <input type="file" accept="image/*" id="f_gps"><img id="v_gps" alt="" style="width:100%;margin-top:8px">
-  <button type="button" id="q_gps" class="sec" style="margin-top:8px;display:none">Quitar gráfico</button>
-  <label style="margin-top:12px;display:block">Reporte de velocidades en PDF (opcional, se agrega al final del informe)</label>
-  <input type="file" accept="application/pdf,.pdf" id="f_gpspdf">
+  <label>Gráfico o reporte de velocidades (PNG, foto o PDF)</label>
+  <input type="file" accept="image/*,application/pdf,.pdf" id="f_gps" multiple>
+  <p class="hint" style="margin:6px 0 0">La imagen va dentro de la hoja del informe. El PDF se agrega al final, como hojas adicionales.</p>
+  <img id="v_gps" alt="" style="width:100%;margin-top:8px">
   <p class="hint" id="t_gpspdf" style="margin:6px 0 0"></p>
+  <button type="button" id="q_gps" class="sec" style="margin-top:8px;display:none">Quitar imagen</button>
   <button type="button" id="q_gpspdf" class="sec" style="margin-top:8px;display:none">Quitar PDF</button>
 </section>
 
@@ -711,16 +711,23 @@ cargarFoto($("f_ini"),$("v_ini"),"fotoIni");
 cargarFoto($("f_fin"),$("v_fin"),"fotoFin");
 let GPSPDF=null;
 function estadoPdf(){const t=$("t_gpspdf"),q=$("q_gpspdf");if(GPSPDF){t.textContent="PDF agregado: "+GPSPDF.nombre+" ("+Math.round(GPSPDF.bytes.length/1024)+" KB)";q.style.display=""}else{t.textContent="";q.style.display="none"}}
-$("f_gpspdf").onchange=async()=>{const f=$("f_gpspdf").files[0];if(!f)return;
-  if(f.size>8*1024*1024){alert("El PDF pesa más de 8 MB. Usa uno más liviano.");$("f_gpspdf").value="";return}
-  GPSPDF={nombre:f.name,bytes:new Uint8Array(await f.arrayBuffer())};estadoPdf()};
-$("q_gpspdf").onclick=()=>{GPSPDF=null;$("f_gpspdf").value="";estadoPdf()};
-cargarFoto($("f_gps"),$("v_gps"),"fotoGps",1600);
+async function archivoGps(f){
+  if(f.type==="application/pdf"||/\.pdf$/i.test(f.name)){
+    if(f.size>8*1024*1024){alert("El PDF pesa más de 8 MB. Usa uno más liviano.");return}
+    GPSPDF={nombre:f.name,bytes:new Uint8Array(await f.arrayBuffer())};estadoPdf();
+  }else{ imagenGps(f) }
+}
+$("q_gpspdf").onclick=()=>{GPSPDF=null;estadoPdf()};
+function imagenGps(f){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+  const k=Math.min(1,1600/im.width),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);cx.drawImage(im,0,0,c.width,c.height);
+  S.fotoGps={url:c.toDataURL("image/jpeg",.85),w:c.width,h:c.height};$("v_gps").src=S.fotoGps.url;$("q_gps").style.display="";guardar()};im.src=r.result};r.readAsDataURL(f)}
+$("f_gps").onchange=async()=>{for(const f of $("f_gps").files)await archivoGps(f);$("f_gps").value=""};
 $("q_gps").onclick=()=>{S.fotoGps=null;$("v_gps").removeAttribute("src");$("f_gps").value="";$("q_gps").style.display="none";guardar()};
 
 $("btnNuevo").onclick=()=>{
   if(!confirm("¿Empezar un informe nuevo? Se borra el actual."))return;
-  GPSPDF=null;$("f_gpspdf").value="";estadoPdf();
+  GPSPDF=null;estadoPdf();
   const keep={p_cct:"",p_maq:"",p_ayu:"",p_sup:$("p_sup").value,loco:$("loco").value};
   S={man:[],nov:[],det:[],fotoIni:null,fotoFin:null,fotoGps:null,fecha:hoy(),turno:autoTurno(),...keep,coment:"",h_ini:"",h_fin:""};
   pintarCampos();sincronizarSelects();pintarTodo();$("v_ini").removeAttribute("src");$("v_fin").removeAttribute("src");$("v_gps").removeAttribute("src");$("q_gps").style.display="none";guardar();scrollTo(0,0);
