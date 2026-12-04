@@ -42,7 +42,7 @@ select{appearance:auto}
 </style>
 </head>
 <body>
-<header><h1>Informe de Turno</h1><small>Bomhoso · Planta Horcones · v26-nov 13:40</small></header>
+<header><h1>Informe de Turno</h1><small>Bomhoso · Planta Horcones · v27-dic 09:00</small></header>
 <main>
 
 <section>
@@ -94,6 +94,13 @@ select{appearance:auto}
     <div><label>Foto inicio</label><input type="file" accept="image/*" id="f_ini"><img id="v_ini" alt=""></div>
     <div><label>Foto término</label><input type="file" accept="image/*" id="f_fin"><img id="v_fin" alt=""></div>
   </div>
+</section>
+
+<section>
+  <h2>Velocidad GPS (límite 20 km/h)</h2>
+  <label>Gráfico del turno (PNG o foto)</label>
+  <input type="file" accept="image/*" id="f_gps"><img id="v_gps" alt="" style="width:100%;margin-top:8px">
+  <button type="button" id="q_gps" class="sec" style="margin-top:8px;display:none">Quitar gráfico</button>
 </section>
 
 <p class="hint" id="soporte"></p>
@@ -666,27 +673,29 @@ $("addColacion").onclick=()=>{
 };
 function addMin(h,m){const [a,b]=h.split(":").map(Number);const t=(a*60+b+m)%1440;return pad(Math.floor(t/60))+":"+pad(t%60)}
 
-function cargarFoto(inp,img,clave){
+function cargarFoto(inp,img,clave,W){W=W||640;
   inp.onchange=()=>{
     const f=inp.files[0];if(!f)return;
     const r=new FileReader();
     r.onload=()=>{const im=new Image();im.onload=()=>{
-      const W=640,k=Math.min(1,W/im.width);const c=document.createElement("canvas");
+      const k=Math.min(1,W/im.width);const c=document.createElement("canvas");
       c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
-      S[clave]={url:c.toDataURL("image/jpeg",.8),w:c.width,h:c.height};
-      img.src=S[clave].url;guardar();
+      const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);cx.drawImage(im,0,0,c.width,c.height);
+      S[clave]={url:c.toDataURL("image/jpeg",.85),w:c.width,h:c.height};
+      img.src=S[clave].url;if(clave==="fotoGps")$("q_gps").style.display="";guardar();
     };im.src=r.result};r.readAsDataURL(f);
   };
 }
 cargarFoto($("f_ini"),$("v_ini"),"fotoIni");
 cargarFoto($("f_fin"),$("v_fin"),"fotoFin");
+cargarFoto($("f_gps"),$("v_gps"),"fotoGps",1600);
+$("q_gps").onclick=()=>{S.fotoGps=null;$("v_gps").removeAttribute("src");$("f_gps").value="";$("q_gps").style.display="none";guardar()};
 
 $("btnNuevo").onclick=()=>{
   if(!confirm("¿Empezar un informe nuevo? Se borra el actual."))return;
   const keep={p_cct:"",p_maq:"",p_ayu:"",p_sup:$("p_sup").value,loco:$("loco").value};
-  S={man:[],nov:[],det:[],fotoIni:null,fotoFin:null,fecha:hoy(),turno:autoTurno(),...keep,coment:"",h_ini:"",h_fin:""};
-  pintarCampos();sincronizarSelects();pintarTodo();$("v_ini").removeAttribute("src");$("v_fin").removeAttribute("src");guardar();scrollTo(0,0);
+  S={man:[],nov:[],det:[],fotoIni:null,fotoFin:null,fotoGps:null,fecha:hoy(),turno:autoTurno(),...keep,coment:"",h_ini:"",h_fin:""};
+  pintarCampos();sincronizarSelects();pintarTodo();$("v_ini").removeAttribute("src");$("v_fin").removeAttribute("src");$("v_gps").removeAttribute("src");$("q_gps").style.display="none";guardar();scrollTo(0,0);
 };
 function autoTurno(){const h=new Date().getHours();return(h>=8&&h<20)?"dia":"noche"}
 
@@ -762,6 +771,14 @@ function construirPDF(){
         const k=Math.min((d.cell.width-8)/f.w,fotoH/f.h),w=f.w*k,h=f.h*k;
         doc.addImage(f.url,"JPEG",d.cell.x+(d.cell.width-w)/2,d.cell.y+(d.cell.height-h)/2,w,h);
       }}});
+  if(S.fotoGps){
+    y=doc.lastAutoTable.finalY+14;
+    const ph=doc.internal.pageSize.getHeight(),f=S.fotoGps;
+    const w=W-2*M,h=Math.min(w*f.h/f.w,150),ww=Math.min(w,h*f.w/f.h);
+    if(y+h+24>ph-20){doc.addPage();y=48}
+    h2("Control de velocidad GPS (límite 20 km/h)");y+=8;
+    doc.addImage(f.url,"JPEG",M+(w-ww)/2,y,ww,h);
+  }
   return {doc,nombre:`Informe_Turno_${fechaCorta(fi)}${noche?"_noche":""}.pdf`};
 }
 
@@ -788,6 +805,7 @@ if(!S.turno)S.turno=autoTurno();
 pintarPersonal();pintarCampos();sincronizarSelects();pintarTodo();
 if(S.fotoIni)$("v_ini").src=S.fotoIni.url;
 if(S.fotoFin)$("v_fin").src=S.fotoFin.url;
+if(S.fotoGps){$("v_gps").src=S.fotoGps.url;$("q_gps").style.display=""}
 $("soporte").textContent=SR?"":"Tu navegador no ofrece dictado dentro de la app: usa el micrófono del teclado de Android en los cuadros de texto.";
 </script>
 </body>
